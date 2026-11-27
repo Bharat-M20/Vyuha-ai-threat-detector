@@ -1,7 +1,9 @@
 import Alert from "../models/Alert.js";
 
-import { getIO } from "../../../services/socketService.js";
-
+import {
+  emitAlertCreated,
+  emitDashboardUpdated,
+} from "../../../services/realtimeService.js";
 export const createAlert = async ({
   userId,
   alertType,
@@ -16,14 +18,14 @@ export const createAlert = async ({
       description,
     });
 
-    const io = getIO();
-
-    if (io) {
-      io.emit("newAlert", alert);
-    }
+    emitAlertCreated(alert);
+    emitDashboardUpdated({
+      type: "ALERT_CREATED",
+      alertId: alert._id,
+    });
 
     return alert;
   } catch (error) {
-    console.error("Alert Creation Failed");
+    console.error(error);
   }
 };

@@ -27,6 +27,11 @@ const userSchema = new mongoose.Schema(
       default: "user",
     },
 
+    organizationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Organization",
+    },
+
     status: {
       type: String,
       enum: ["active", "locked"],
@@ -38,8 +43,36 @@ const userSchema = new mongoose.Schema(
       default: 0,
     },
 
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+
     lastLogin: {
       type: Date,
+    },
+
+    behaviorProfile: {
+      knownIps: {
+        type: [String],
+        default: [],
+      },
+      knownUserAgents: {
+        type: [String],
+        default: [],
+      },
+      lastLoginIp: {
+        type: String,
+        default: "",
+      },
+      totalLogins: {
+        type: Number,
+        default: 0,
+      },
+      historicalRiskScore: {
+        type: Number,
+        default: 0,
+      },
     },
   },
   {

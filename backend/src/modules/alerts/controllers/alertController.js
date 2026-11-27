@@ -1,19 +1,45 @@
 import Alert from "../models/Alert.js";
 
-export const getAllAlerts = async (
-  req,
-  res
-) => {
+import {
+  emitAlertResolved,
+  emitDashboardUpdated,
+} from "../../../services/realtimeService.js";
+
+
+/*
+  GET ALERTS
+
+  ADMIN:
+  Can see all alerts.
+
+  USER:
+  Can see only their own alerts.
+*/
+export const getAllAlerts = async (req, res) => {
   try {
-    const alerts = await Alert.find()
-      .sort({ createdAt: -1 });
+    const query =
+      req.user.role === "admin"
+        ? {}
+        : {
+            userId: req.user.userId,
+          };
+
+    const alerts = await Alert.find(query)
+      .sort({
+        createdAt: -1,
+      });
 
     res.status(200).json({
       success: true,
       alerts,
     });
+
   } catch (error) {
-    console.error(error);
+
+    console.error(
+      "Get Alerts Error:",
+      error
+    );
 
     res.status(500).json({
       success: false,
@@ -22,16 +48,33 @@ export const getAllAlerts = async (
   }
 };
 
-export const resolveAlert = async (
-  req,
-  res
-) => {
+
+/*
+  RESOLVE ALERT
+
+  ADMIN:
+  Can resolve any alert.
+
+  USER:
+  Can resolve only their own alert.
+*/
+export const resolveAlert = async (req, res) => {
   try {
     const { id } = req.params;
 
+    const query =
+      req.user.role === "admin"
+        ? {
+            _id: id,
+          }
+        : {
+            _id: id,
+            userId: req.user.userId,
+          };
+
     const alert =
-      await Alert.findByIdAndUpdate(
-        id,
+      await Alert.findOneAndUpdate(
+        query,
         {
           status: "RESOLVED",
         },
@@ -40,12 +83,31 @@ export const resolveAlert = async (
         }
       );
 
+    if (!alert) {
+      return res.status(404).json({
+        success: false,
+        message: "Alert not found or access denied",
+      });
+    }
+
+    emitAlertResolved(alert);
+
+    emitDashboardUpdated({
+      type: "ALERT_RESOLVED",
+      alertId: alert._id,
+    });
+
     res.status(200).json({
       success: true,
       alert,
     });
+
   } catch (error) {
-    console.error(error);
+
+    console.error(
+      "Resolve Alert Error:",
+      error
+    );
 
     res.status(500).json({
       success: false,

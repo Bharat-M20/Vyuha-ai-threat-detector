@@ -1,141 +1,111 @@
-import { useEffect, useState } from "react";
-
-import Sidebar from "../../components/dashboard/Sidebar";
-import Navbar from "../../components/dashboard/Navbar";
-import StatCard from "../../components/dashboard/StatCard";
-import ActivityTable from "../../components/dashboard/ActivityTable";
-import LiveAlerts from "../../components/dashboard/LiveAlerts";
-import LiveIncidents from "../../components/dashboard/LiveIncidents";
-import ThreatChart from "../../components/dashboard/ThreatChart";
-import SeverityChart from "../../components/dashboard/SeverityChart";
+import React, { useEffect, useState } from "react";
+import CommandCenterLayout from "../../layouts/CommandCenterLayout";
+import SectionHeader from "../../components/common/SectionHeader";
+import MetricsGrid from "../../components/dashboard/panels/MetricsGrid";
+import ThreatAnalytics from "../../components/dashboard/panels/ThreatAnalytics";
+import ThreatFeed from "../../components/dashboard/panels/ThreatFeed";
+import ResponseFeed from "../../components/dashboard/panels/ResponseFeed";
+import MissionTimeline from "../../components/dashboard/panels/MissionTimeline";
+import AIAnalyst from "../../components/dashboard/panels/AIAnalyst";
+import EventVolume from "../../components/dashboard/panels/EventVolume";
+import AttackSurfaceHeatMap from "../../components/dashboard/panels/AttackSurfaceHeatMap";
+import Button from "../../components/common/Button";
 import { getDashboardStats } from "../../services/dashboardService";
-import { getActivities } from "../../services/activityService";
-
-import socket from "../../services/socketService";
+import { useSocket } from "../../hooks/useSocket";
+import { MdRefresh } from "react-icons/md";
 
 function DashboardPage() {
+  const socket = useSocket();
   const [stats, setStats] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const [activities, setActivities] =
-    useState([]);
-
-  const [alerts, setAlerts] =
-    useState([]);
-
-  const [incidents, setIncidents] =
-    useState([]);
-
-  const fetchStats = async () => {
+  const fetchDashboard = async () => {
     try {
-      const data =
-        await getDashboardStats();
-
+      setRefreshing(true);
+      const data = await getDashboardStats();
       setStats(data.statistics);
+      setAnalytics(data.analytics);
     } catch (error) {
-      console.error(error);
+      console.error("Dashboard Error:", error);
+    } finally {
+      setRefreshing(false);
     }
   };
 
-  const fetchActivities =
-    async () => {
-      try {
-        const data =
-          await getActivities();
-
-        setActivities(
-          data.activities
-        );
-      } catch (error) {
-        console.error(error);
-      }
-    };
-
   useEffect(() => {
-    fetchStats();
-    fetchActivities();
-
-    socket.on(
-      "newAlert",
-      (alert) => {
-        setAlerts((prev) => [
-          alert,
-          ...prev,
-        ]);
-      }
-    );
-
-    socket.on(
-      "newIncident",
-      (incident) => {
-        setIncidents((prev) => [
-          incident,
-          ...prev,
-        ]);
-      }
-    );
-
-    return () => {
-      socket.off("newAlert");
-      socket.off("newIncident");
-    };
+    fetchDashboard();
   }, []);
 
+  /* Real-time Socket sync */
+  useEffect(() => {
+    if (!socket) return;
+
+    const refreshDashboard = () => {
+      fetchDashboard();
+    };
+
+    socket.on("dashboard:updated", refreshDashboard);
+    socket.on("alert:created", refreshDashboard);
+    socket.on("alert:resolved", refreshDashboard);
+    socket.on("incident:created", refreshDashboard);
+    socket.on("incident:resolved", refreshDashboard);
+
+    return () => {
+      socket.off("dashboard:updated", refreshDashboard);
+      socket.off("alert:created", refreshDashboard);
+      socket.off("alert:resolved", refreshDashboard);
+      socket.off("incident:created", refreshDashboard);
+      socket.off("incident:resolved", refreshDashboard);
+    };
+  }, [socket]);
+
   return (
-    <div className="flex bg-gray-100 min-h-screen">
-      <Sidebar />
+    <CommandCenterLayout>
+      <div className="space-y-6">
+        {/* Page Header */}
+        <SectionHeader
+          tag="Security Operations Center"
+          title="Security Overview"
+          subtitle="Real-time multi-stage threat detection, exposure mapping, and automated incident containment."
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              icon={MdRefresh}
+              loading={refreshing}
+              onClick={fetchDashboard}
+            >
+              Refresh Telemetry
+            </Button>
+          }
+        />
 
-      <div className="flex-1">
-        <Navbar />
+        {/* 1. KPI Telemetry Metrics */}
+        <MetricsGrid stats={stats} />
 
-        <div className="p-6">
-          <div className="grid grid-cols-4 gap-4">
-            <StatCard
-              title="Users"
-              value={
-                stats?.totalUsers || 0
-              }
-            />
+        {/* 2. Threat Severity Analytics & Containment Status */}
+        <ThreatAnalytics analytics={analytics} />
 
-            <StatCard
-              title="Alerts"
-              value={
-                stats?.totalAlerts || 0
-              }
-            />
-
-            <StatCard
-              title="Incidents"
-              value={
-                stats?.totalIncidents || 0
-              }
-            />
-
-            <StatCard
-              title="Logs"
-              value={
-                stats?.totalLogs || 0
-              }
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-6 mt-6">
-            <ThreatChart stats={stats} />
-
-            <SeverityChart />
-          </div>
-          <ActivityTable
-            activities={activities}
-          />
-
-          <LiveAlerts
-            alerts={alerts}
-          />
-
-          <LiveIncidents
-            incidents={incidents}
-          />
+        {/* 3. Threat Intelligence Feed + Automated Response Feed */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <ThreatFeed />
+          <ResponseFeed />
         </div>
+
+        {/* 4. Attack Surface Heat Map + Event Ingestion Volume */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <AttackSurfaceHeatMap />
+          <EventVolume />
+        </div>
+
+        {/* 5. Activity Timeline */}
+        <MissionTimeline />
+
+        {/* 6. AI Security Analyst Interactive Assistant */}
+        <AIAnalyst />
       </div>
-    </div>
+    </CommandCenterLayout>
   );
 }
 

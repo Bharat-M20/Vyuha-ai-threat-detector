@@ -1,0 +1,7 @@
+{
+    "model": "Random Forest",
+    "version": "v1",
+    "dataset": "CICIDS2017",
+    "features": 78,
+    "classes": 15
+}

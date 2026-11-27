@@ -1,5 +1,5 @@
 import express from "express";
-
+import roleMiddleware from "../../../middleware/roleMiddleware.js";
 import authMiddleware from "../../../middleware/authMiddleware.js";
 
 import {
@@ -18,6 +18,7 @@ router.get(
 router.put(
   "/:id/resolve",
   authMiddleware,
+  roleMiddleware("admin"),
   resolveIncident
 );
 

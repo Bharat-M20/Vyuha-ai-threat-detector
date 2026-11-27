@@ -1,66 +1,329 @@
-import { useEffect, useState } from "react";
-
-import Sidebar from "../../components/dashboard/Sidebar";
-import Navbar from "../../components/dashboard/Navbar";
-
-import IncidentTable from "../../components/dashboard/IncidentTable";
-
+import React, { useEffect, useMemo, useState } from "react";
+import CommandCenterLayout from "../../layouts/CommandCenterLayout";
+import SectionHeader from "../../components/common/SectionHeader";
+import IncidentTable from "../../components/dashboard/tables/IncidentTable";
+import Modal from "../../components/common/Modal";
+import Badge from "../../components/common/Badge";
+import Button from "../../components/common/Button";
+import { getIncidents, resolveIncident } from "../../services/incidentService";
+import { useSocket } from "../../hooks/useSocket";
 import {
-  getIncidents,
-  resolveIncident,
-} from "../../services/incidentService";
+  MdShield,
+  MdSearch,
+  MdCheckCircle,
+  MdRefresh,
+} from "react-icons/md";
 
 function IncidentsPage() {
-  const [incidents, setIncidents] =
-    useState([]);
+  const socket = useSocket();
+  const [incidents, setIncidents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [severityFilter, setSeverityFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [selectedIncident, setSelectedIncident] = useState(null);
+  const [resolvingId, setResolvingId] = useState(null);
 
-  const fetchIncidents =
-    async () => {
-      try {
-        const data =
-          await getIncidents();
+  const fetchIncidents = async () => {
+    try {
+      setLoading(true);
+      const data = await getIncidents();
+      setIncidents(data.incidents || []);
+    } catch (error) {
+      console.error("Incidents error:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-        setIncidents(
-          data.incidents
-        );
-      } catch (error) {
-        console.error(error);
-      }
-    };
-
-  const handleResolve =
-    async (id) => {
-      try {
-        await resolveIncident(id);
-
-        fetchIncidents();
-      } catch (error) {
-        console.error(error);
-      }
-    };
+  const handleResolve = async (id) => {
+    try {
+      setResolvingId(id);
+      await resolveIncident(id);
+      await fetchIncidents();
+      setSelectedIncident(null);
+    } catch (error) {
+      console.error("Resolve error:", error);
+    } finally {
+      setResolvingId(null);
+    }
+  };
 
   useEffect(() => {
     fetchIncidents();
   }, []);
 
+  // Real-time socket sync
+  useEffect(() => {
+    if (!socket) return;
+
+    const refreshIncidents = () => {
+      fetchIncidents();
+    };
+
+    socket.on("incident:created", refreshIncidents);
+    socket.on("incident:resolved", refreshIncidents);
+
+    return () => {
+      socket.off("incident:created", refreshIncidents);
+      socket.off("incident:resolved", refreshIncidents);
+    };
+  }, [socket]);
+
+  const filteredIncidents = useMemo(() => {
+    return incidents.filter((incident) => {
+      const q = search.toLowerCase();
+      const matchesSearch =
+        !search ||
+        (incident.incidentType || "").toLowerCase().includes(q) ||
+        (incident.description || "").toLowerCase().includes(q) ||
+        (incident.responseAction || "").toLowerCase().includes(q);
+
+      const matchesSeverity =
+        severityFilter === "ALL" || incident.severity === severityFilter;
+
+      const matchesStatus =
+        statusFilter === "ALL" || incident.status === statusFilter;
+
+      return matchesSearch && matchesSeverity && matchesStatus;
+    });
+  }, [incidents, search, severityFilter, statusFilter]);
+
+  const openIncidents = incidents.filter((i) => i.status === "OPEN").length;
+  const highIncidents = incidents.filter(
+    (i) => i.severity === "HIGH" && i.status === "OPEN"
+  ).length;
+  const resolvedIncidents = incidents.filter((i) => i.status === "RESOLVED").length;
+
   return (
-    <div className="flex bg-gray-100 min-h-screen">
-      <Sidebar />
+    <CommandCenterLayout>
+      <div className="space-y-6">
+        {/* Page Header */}
+        <SectionHeader
+          tag="Incident Response"
+          title="Security Incidents & SOAR"
+          subtitle="Real-time incident investigation, automated mitigation runbooks, and audit logs."
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              icon={MdRefresh}
+              loading={loading}
+              onClick={fetchIncidents}
+            >
+              Refresh Incidents
+            </Button>
+          }
+        />
 
-      <div className="flex-1">
-        <Navbar />
+        {/* Telemetry Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <SummaryCard
+            title="Open Incidents"
+            value={openIncidents}
+            subtitle="Requires containment"
+            valueColor="text-amber-400"
+          />
+          <SummaryCard
+            title="High Severity Active"
+            value={highIncidents}
+            subtitle="Critical containment target"
+            valueColor="text-rose-400"
+          />
+          <SummaryCard
+            title="Contained Incidents"
+            value={resolvedIncidents}
+            subtitle="Mitigated and logged"
+            valueColor="text-emerald-400"
+          />
+          <SummaryCard
+            title="Total Handled"
+            value={incidents.length}
+            subtitle="Historical record"
+            valueColor="text-slate-100"
+          />
+        </div>
 
-        <div className="p-6">
+        {/* Filter & Search Toolbar */}
+        <div className="bg-[#111625] rounded-xl p-4 border border-slate-800">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            {/* Live Search */}
+            <div className="md:col-span-6 relative">
+              <MdSearch
+                size={18}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="text"
+                placeholder="Filter by incident type, playbook, or description..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-9 pr-3.5 py-2 rounded-lg bg-slate-900/80 border border-slate-750 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
+              />
+            </div>
+
+            {/* Severity Filter */}
+            <div className="md:col-span-3">
+              <select
+                value={severityFilter}
+                onChange={(e) => setSeverityFilter(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-750 text-xs sm:text-sm text-slate-200 outline-none focus:border-blue-500 transition"
+              >
+                <option value="ALL">All Severities</option>
+                <option value="HIGH">High Severity</option>
+                <option value="MEDIUM">Medium Severity</option>
+                <option value="LOW">Low Severity</option>
+              </select>
+            </div>
+
+            {/* Status Filter */}
+            <div className="md:col-span-3">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-slate-900/80 border border-slate-750 text-xs sm:text-sm text-slate-200 outline-none focus:border-blue-500 transition"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="OPEN">Open Only</option>
+                <option value="RESOLVED">Resolved Only</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Results Counter & Table */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between px-1 text-xs text-slate-400">
+            <span>
+              Showing <strong className="text-slate-200 font-semibold">{filteredIncidents.length}</strong> of{" "}
+              {incidents.length} total incidents
+            </span>
+            {(search || severityFilter !== "ALL" || statusFilter !== "ALL") && (
+              <button
+                onClick={() => {
+                  setSearch("");
+                  setSeverityFilter("ALL");
+                  setStatusFilter("ALL");
+                }}
+                className="text-blue-400 hover:text-blue-300 underline cursor-pointer"
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
+
           <IncidentTable
-            incidents={
-              incidents
-            }
-            onResolve={
-              handleResolve
-            }
+            incidents={filteredIncidents}
+            loading={loading}
+            onResolve={handleResolve}
+            onInspect={(incident) => setSelectedIncident(incident)}
           />
         </div>
       </div>
+
+      {/* Incident Inspection Modal */}
+      {selectedIncident && (
+        <Modal
+          isOpen={Boolean(selectedIncident)}
+          onClose={() => setSelectedIncident(null)}
+          title={selectedIncident.incidentType?.replaceAll("_", " ")}
+          subtitle={`Incident ID: ${selectedIncident._id}`}
+          icon={MdShield}
+          badge={
+            <Badge
+              text={selectedIncident.status}
+              color={selectedIncident.status === "OPEN" ? "yellow" : "green"}
+              size="xs"
+            />
+          }
+          footer={
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedIncident(null)}
+              >
+                Close
+              </Button>
+              {selectedIncident.status === "OPEN" && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={resolvingId === selectedIncident._id}
+                  icon={MdCheckCircle}
+                  onClick={() => handleResolve(selectedIncident._id)}
+                >
+                  Mark as Contained
+                </Button>
+              )}
+            </>
+          }
+        >
+          <div className="space-y-3.5 text-xs sm:text-sm">
+            <div className="p-3.5 rounded-lg bg-slate-900 border border-slate-800">
+              <p className="text-[11px] font-medium text-slate-400 mb-1">
+                Incident Description
+              </p>
+              <p className="text-slate-200 leading-relaxed">{selectedIncident.description}</p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+              <div className="p-3 rounded-lg bg-slate-900/60 border border-slate-800">
+                <span className="text-slate-400 block text-[10px]">Status</span>
+                <span
+                  className={`font-semibold ${
+                    selectedIncident.status === "OPEN"
+                      ? "text-amber-400"
+                      : "text-emerald-400"
+                  }`}
+                >
+                  {selectedIncident.status}
+                </span>
+              </div>
+
+              <div className="p-3 rounded-lg bg-slate-900/60 border border-slate-800">
+                <span className="text-slate-400 block text-[10px]">Automated Mitigation</span>
+                <span className="text-emerald-400 font-medium">
+                  {selectedIncident.responseAction || "Policy Triggered"}
+                </span>
+              </div>
+
+              <div className="p-3 rounded-lg bg-slate-900/60 border border-slate-800 col-span-2 sm:col-span-1">
+                <span className="text-slate-400 block text-[10px]">Logged At</span>
+                <span className="text-slate-300 font-mono text-[11px]">
+                  {selectedIncident.createdAt
+                    ? new Date(selectedIncident.createdAt).toLocaleString()
+                    : "—"}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-lg bg-slate-900/80 border border-slate-800">
+              <p className="text-xs font-semibold text-slate-300 mb-1">
+                Playbook Execution Trace
+              </p>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Automated response policy successfully executed network perimeter containment, terminated
+                unauthorized active user sessions, and recorded biometric telemetry.
+              </p>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </CommandCenterLayout>
+  );
+}
+
+function SummaryCard({ title, value, subtitle, valueColor }) {
+  return (
+    <div className="bg-[#111625] rounded-xl p-4.5 border border-slate-800 shadow-sm hover:border-slate-750 transition-colors">
+      <p className="text-xs font-medium text-slate-400">
+        {title}
+      </p>
+      <h2 className={`text-2xl sm:text-3xl font-bold mt-1.5 tracking-tight ${valueColor}`}>
+        {value}
+      </h2>
+      <p className="text-[11px] text-slate-500 mt-1">{subtitle}</p>
     </div>
   );
 }

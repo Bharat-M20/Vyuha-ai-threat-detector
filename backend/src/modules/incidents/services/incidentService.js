@@ -1,7 +1,9 @@
 import Incident from "../models/Incident.js";
 
-import { getIO } from "../../../services/socketService.js";
-
+import {
+  emitIncidentCreated,
+  emitDashboardUpdated,
+} from "../../../services/realtimeService.js";
 export const createIncident = async ({
   userId,
   incidentType,
@@ -10,22 +12,25 @@ export const createIncident = async ({
   responseAction,
 }) => {
   try {
-    const incident = await Incident.create({
-      userId,
-      incidentType,
-      severity,
-      description,
-      responseAction,
+    const incident =
+      await Incident.create({
+        userId,
+        incidentType,
+        severity,
+        description,
+        responseAction,
+      });
+
+    emitIncidentCreated(
+      incident
+    );
+    emitDashboardUpdated({
+      type: "INCIDENT_CREATED",
+      incidentId: incident._id,
     });
-
-    const io = getIO();
-
-    if (io) {
-      io.emit("newIncident", incident);
-    }
 
     return incident;
   } catch (error) {
-    console.error("Incident Creation Failed");
+    console.error(error);
   }
 };

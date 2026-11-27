@@ -1,0 +1,7 @@
+{
+    "model": "Isolation Forest",
+    "version": "v1",
+    "contamination": 0.02,
+    "normal_samples": 2217055,
+    "anomalies": 45245
+}

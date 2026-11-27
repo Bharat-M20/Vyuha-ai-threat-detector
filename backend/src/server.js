@@ -1,7 +1,7 @@
 import dotenv from "dotenv";
 import http from "http";
 import { Server } from "socket.io";
-
+import "dotenv/config";
 import app from "./app.js";
 import connectDB from "./config/db.js";
 

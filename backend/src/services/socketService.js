@@ -1,4 +1,4 @@
-let io;
+let io = null;
 
 export const setIO = (socketInstance) => {
   io = socketInstance;

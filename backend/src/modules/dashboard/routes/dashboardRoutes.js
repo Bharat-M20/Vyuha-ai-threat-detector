@@ -1,27 +1,36 @@
 import express from "express";
 
 import authMiddleware from "../../../middleware/authMiddleware.js";
-import roleMiddleware from "../../../middleware/roleMiddleware.js";
 
 import {
   getDashboard,
   getRecentActivities,
 } from "../controllers/dashboardController.js";
 
+
 const router = express.Router();
 
+
+/*
+  Dashboard
+  Admin + User
+*/
 router.get(
   "/",
   authMiddleware,
-  roleMiddleware("admin"),
   getDashboard
 );
 
+
+/*
+  Recent activities
+  Admin + User
+*/
 router.get(
   "/activities",
   authMiddleware,
-  roleMiddleware("admin"),
   getRecentActivities
 );
+
 
 export default router;

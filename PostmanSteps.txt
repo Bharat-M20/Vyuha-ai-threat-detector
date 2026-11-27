@@ -1,0 +1,350 @@
+# Vyuha AI Backend API Testing Guide (Postman)
+
+## Base URL
+
+```
+http://localhost:5000/api
+```
+
+---
+
+# Step 1 – Register User (Only Once)
+
+### Request
+
+```
+POST /auth/register
+```
+
+### URL
+
+```
+http://localhost:5000/api/auth/register
+```
+
+### Body (JSON)
+
+```json
+{
+  "name": "Admin",
+  "email": "admin@vyuha.ai",
+  "password": "admin123",
+  "role": "admin"
+}
+```
+
+### Expected Response
+
+```json
+{
+  "success": true,
+  "message": "User Registered Successfully"
+}
+```
+
+---
+
+# Step 2 – Login (Get JWT Token)
+
+### Request
+
+```
+POST /auth/login
+```
+
+### URL
+
+```
+http://localhost:5000/api/auth/login
+```
+
+### Body (JSON)
+
+```json
+{
+  "email": "admin@vyuha.ai",
+  "password": "admin123"
+}
+```
+
+### Expected Response
+
+```json
+{
+  "success": true,
+  "message": "Login successful",
+  "token": "YOUR_JWT_TOKEN"
+}
+```
+
+---
+
+# Step 3 – Copy JWT Token
+
+Copy only the value of:
+
+```
+token
+```
+
+Example:
+
+```
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+```
+
+---
+
+# Step 4 – Add Authorization Header
+
+For every protected API:
+
+### Headers
+
+| Key           | Value                 |
+| ------------- | --------------------- |
+| Authorization | Bearer YOUR_JWT_TOKEN |
+
+Example
+
+```
+Authorization:
+Bearer eyJhbGc........
+```
+
+**Do not forget the word `Bearer` followed by a space.**
+
+---
+
+# Dashboard APIs
+
+## Dashboard Statistics
+
+### GET
+
+```
+http://localhost:5000/api/dashboard
+```
+
+Returns
+
+* Total Users
+* Total Alerts
+* Total Incidents
+* Total Logs
+* Severity Distribution
+* Incident Status
+
+---
+
+## Recent Activities
+
+### GET
+
+```
+http://localhost:5000/api/dashboard/activities
+```
+
+Returns
+
+Recent activity logs.
+
+---
+
+# Alert APIs
+
+## Get All Alerts
+
+### GET
+
+```
+http://localhost:5000/api/alerts
+```
+
+Returns all alerts.
+
+---
+
+## Resolve Alert
+
+### PUT
+
+```
+http://localhost:5000/api/alerts/{ALERT_ID}/resolve
+```
+
+Example
+
+```
+http://localhost:5000/api/alerts/6a1efe8f7f1a8f4bd83c2212/resolve
+```
+
+No Body Required.
+
+---
+
+# Incident APIs
+
+## Get All Incidents
+
+### GET
+
+```
+http://localhost:5000/api/incidents
+```
+
+Returns all incidents.
+
+---
+
+## Resolve Incident
+
+### PUT
+
+```
+http://localhost:5000/api/incidents/{INCIDENT_ID}/resolve
+```
+
+Example
+
+```
+http://localhost:5000/api/incidents/6a1bd613d8acb71a2a972356/resolve
+```
+
+No Body Required.
+
+---
+
+# Common Workflow
+
+Start Backend
+
+```
+cd backend
+
+npm run dev
+```
+
+Start Frontend
+
+```
+cd frontend/vyuha-ai
+
+npm run dev
+```
+
+Open Postman
+
+↓
+
+Login
+
+↓
+
+Copy JWT Token
+
+↓
+
+Add Authorization Header
+
+↓
+
+Test APIs
+
+---
+
+# API Testing Order
+
+1.
+
+```
+POST /auth/login
+```
+
+↓
+
+2.
+
+Copy JWT Token
+
+↓
+
+3.
+
+```
+GET /dashboard
+```
+
+↓
+
+4.
+
+```
+GET /dashboard/activities
+```
+
+↓
+
+5.
+
+```
+GET /alerts
+```
+
+↓
+
+6.
+
+```
+PUT /alerts/{id}/resolve
+```
+
+↓
+
+7.
+
+```
+GET /incidents
+```
+
+↓
+
+8.
+
+```
+PUT /incidents/{id}/resolve
+```
+
+---
+
+# If You Get "Invalid Token"
+
+✓ Login again
+
+✓ Copy the latest JWT Token
+
+✓ Ensure Authorization header is:
+
+```
+Bearer YOUR_TOKEN
+```
+
+✓ No extra spaces
+
+✓ Token not expired
+
+---
+
+# Default Admin Credentials
+
+Email
+
+```
+admin@vyuha.ai
+```
+
+Password
+
+```
+admin123
+```

@@ -1,0 +1,13 @@
+TRAINING_CONFIG = {
+
+    "DEBUG": True,
+
+    "DEBUG_SAMPLE_SIZE": 100000,
+
+    "RANDOM_STATE": 42,
+
+    "TEST_SIZE": 0.20,
+
+    "MODEL_VERSION": "v1"
+
+}

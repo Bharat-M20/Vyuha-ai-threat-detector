@@ -1,17 +1,25 @@
 import api from "./api";
 
-export const getDashboardStats =
-  async () => {
-    const token =
-      localStorage.getItem("token");
+const getHeaders = () => ({
+  headers: {
+    Authorization: `Bearer ${localStorage.getItem("token")}`,
+  },
+});
 
-    const response =
-      await api.get("/dashboard", {
-        headers: {
-          Authorization:
-            `Bearer ${token}`,
-        },
-      });
+export const getDashboardStats = async () => {
+  const response = await api.get(
+    "/dashboard",
+    getHeaders()
+  );
 
-    return response.data;
-  };
+  return response.data;
+};
+
+export const getRecentActivities = async () => {
+  const response = await api.get(
+    "/dashboard/activities",
+    getHeaders()
+  );
+
+  return response.data;
+};

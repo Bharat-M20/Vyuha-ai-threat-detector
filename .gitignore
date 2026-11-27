@@ -1,10 +1,59 @@
+# Dependencies
 node_modules/
-.env
+*/node_modules/
+
+# Python Virtual Environments
 venv/
+.venv/
+*/venv/
+*/.venv/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+
+# Build outputs
 dist/
+*/dist/
 build/
+*/build/
+
+# Python cache & logs
 __pycache__/
-*.pyc
+*/__pycache__/
+*.py[cod]
+*$py.class
 *.log
+logs/
 coverage/
+
+# Large Datasets (Network traffic captures, CSVs)
+datasets/
+*/datasets/
+*.pcap
+*.csv
+
+# Machine Learning weights & intermediate dumps (>100MB breaks GitHub push)
+*.joblib
+*.pkl
+*.h5
+*.onnx
+
+# Backups & database dumps
+ai-service-old/
+vyuha_backup/
+*.bson
+
+# IDE & Editor files
+.vscode/
+.idea/
+.postman/
+
+# OS specific files
 .DS_Store
+Thumbs.db
+Desktop.ini
